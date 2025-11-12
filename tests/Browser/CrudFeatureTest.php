@@ -2,7 +2,7 @@
 
 namespace Tests\Browser;
 
-use App\Models\Testimonial;
+use App\Models\ServiceCategory;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Laravel\Dusk\Browser;
@@ -13,33 +13,30 @@ class CrudFeatureTest extends DuskTestCase
     use DatabaseMigrations;
 
     protected $adminUser;
-    protected $customerUser;
 
     public function setUp(): void
     {
         parent::setUp();
-        //
-        $this->artisan('db:seed');
+        
+        // Menjalankan seeder yang relevan
+        $this->artisan('db:seed', ['--class' => 'UserSeeder']);
+        $this->artisan('db:seed', ['--class' => 'ServiceCategorySeeder']);
+
+        // Ambil admin user
         //
         $this->adminUser = User::where('email', 'admin@beresindong.com')->firstOrFail();
-        //
-        $this->customerUser = User::where('role', 'customer')->firstOrFail();
     }
 
     /**
      * Test Login (10 poin)
-     * @group crud
+     * @group crud-category
      */
     public function test_admin_can_login(): void
     {
         $this->browse(function (Browser $browser) {
             $browser->visit('/admin/login') //
-                    
-                    // --- PERBAIKAN ---
-                    // Selector yang benar adalah 'data.email' dan 'data.password'
-                    ->type('data.email', $this->adminUser->email) 
+                    ->type('data.email', $this->adminUser->email)
                     ->type('data.password', 'password') //
-                    
                     ->press('Sign in')
                     ->assertPathIs('/admin'); //
         });
@@ -47,98 +44,102 @@ class CrudFeatureTest extends DuskTestCase
 
     /**
      * Test Create Data (10 poin)
-     * @group crud
+     * @group crud-category
      */
-    public function test_admin_can_create_testimonial(): void
+    public function test_admin_can_create_category(): void
     {
         $this->browse(function (Browser $browser) {
             $browser->loginAs($this->adminUser)
-                    ->visit('/admin/testimonials') //
-                    ->press('New Testimonial')
-                    ->waitForText('New Testimonial')
-                    //
-                    ->select('data.user_id', $this->customerUser->id)
-                    ->type('data.comment', 'Layanan ini sangat memuaskan - Dibuat oleh Dusk') //
-                    ->select('data.rating', 5)
+                    ->visit('/admin/service-categories') //
+                    ->press('New Service category')
+                    ->waitForText('New Service category')
+                    
+                    // Isi form
+                    ->type('data.name', 'Kategori Dusk Baru')
+                    ->type('data.slug', 'kategori-dusk-baru')
                     ->press('Create')
+
+                    // Verifikasi notifikasi Filament
                     ->waitForNotification()
                     ->assertNotificationSent('Created successfully');
             
-            $browser->assertSee('Layanan ini sangat memuaskan');
+            // Verifikasi 'assertSee' sesuai instruksi
+            $browser->assertSee('Kategori Dusk Baru');
         });
     }
 
     /**
      * Test Read Data (10 poin)
-     * @group crud
+     * @group crud-category
      */
-    public function test_admin_can_read_testimonial(): void
+    public function test_admin_can_read_category(): void
     {
-        $testimonial = Testimonial::create([
-            'user_id' => $this->customerUser->id,
-            'comment' => 'Testimonial untuk dibaca', //
-            'rating' => 4,
-        ]);
-
-        $this->browse(function (Browser $browser) use ($testimonial) {
+        // Data 'Cleaning' dibuat oleh ServiceCategorySeeder
+        //
+        
+        $this->browse(function (Browser $browser) {
             $browser->loginAs($this->adminUser)
-                    ->visit('/admin/testimonials')
-                    ->assertSee($testimonial->comment); 
+                    ->visit('/admin/service-categories')
+                    ->assertSee('Cleaning'); // Memastikan data dari seeder tampil
         });
     }
 
     /**
      * Test Update Data (10 poin)
-     * @group crud
+     * @group crud-category
      */
-    public function test_admin_can_update_testimonial(): void
+    public function test_admin_can_update_category(): void
     {
-        $testimonial = Testimonial::create([
-            'user_id' => $this->customerUser->id,
-            'comment' => 'Testimonial Awal', //
-            'rating' => 3,
-        ]);
+        // Buat data untuk di-edit
+        $category = ServiceCategory::create(['name' => 'Data Awal', 'slug' => 'data-awal']);
 
-        $this->browse(function (Browser $browser) use ($testimonial) {
+        $this->browse(function (Browser $browser) use ($category) {
             $browser->loginAs($this->adminUser)
-                    ->visit('/admin/testimonials')
-                    ->click("table [aria-label='Edit " . $testimonial->id . "']") //
-                    ->waitForText('Edit Testimonial')
-                    ->clear('data.comment') 
-                    ->type('data.comment', 'Testimonial Sudah Diupdate oleh Dusk') //
-                    ->select('data.rating', 1)
+                    ->visit('/admin/service-categories')
+                    // Klik tombol Edit
+                    ->click("table [aria-label='Edit " . $category->name . "']")
+                    ->waitForText('Edit Service category')
+                    
+                    ->clear('data.name')
+                    ->type('data.name', 'Kategori Sudah Diupdate')
                     ->press('Save changes')
+
+                    // Verifikasi notifikasi
                     ->waitForNotification()
                     ->assertNotificationSent('Saved successfully');
 
-            $browser->assertSee('Testimonial Sudah Diupdate')
-                    ->assertDontSee('Testimonial Awal');
+            // Verifikasi 'assertSee' sesuai instruksi
+            $browser->assertSee('Kategori Sudah Diupdate')
+                    ->assertDontSee('Data Awal');
         });
     }
 
     /**
      * Test Delete Data (10 poin)
-     * @group crud
+     * @group crud-category
      */
-    public function test_admin_can_delete_testimonial(): void
+    public function test_admin_can_delete_category(): void
     {
-        $testimonial = Testimonial::create([
-            'user_id' => $this->customerUser->id,
-            'comment' => 'Testimonial Untuk Dihapus', //
-            'rating' => 2,
-        ]);
+        // Buat data untuk di-hapus
+        $category = ServiceCategory::create(['name' => 'Data Untuk Dihapus', 'slug' => 'data-untuk-dihapus']);
 
-        $this->browse(function (Browser $browser) use ($testimonial) {
+        $this->browse(function (Browser $browser) use ($category) {
             $browser->loginAs($this->adminUser)
-                    ->visit('/admin/testimonials')
-                    ->assertSee('Testimonial Untuk Dihapus')
-                    ->click("table [aria-label='Delete " . $testimonial->id . "']") //
+                    ->visit('/admin/service-categories')
+                    ->assertSee('Data Untuk Dihapus') // Pastikan data ada
+                    
+                    // Klik tombol Delete
+                    ->click("table [aria-label='Delete " . $category->name . "']")
+                    
                     ->waitForText('Are you sure you want to delete this?')
-                    ->press('Confirm')
+                    ->press('Confirm') // Klik tombol konfirmasi
+
+                    // Verifikasi notifikasi
                     ->waitForNotification()
                     ->assertNotificationSent('Deleted successfully');
 
-            $browser->assertDontSee('Testimonial Untuk Dihapus');
+            // Verifikasi 'assertDontSee' sesuai instruksi
+            $browser->assertDontSee('Data Untuk Dihapus');
         });
     }
 }
